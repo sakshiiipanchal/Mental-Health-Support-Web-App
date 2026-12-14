@@ -165,4 +165,3 @@ You'll see the Login page. Click "Create one" to sign up first!
 
 ---
 
-*Built with 💚 for student learning purposes.*
