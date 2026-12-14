@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Journal — MindEase</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<div id="navbar-placeholder"></div>
+
+<div class="container">
+
+  <div class="page-header">
+    <span class="emoji">📔</span>
+    <h1>My Journal</h1>
+    <p>Write freely. This is your safe space.</p>
+  </div>
+
+  <!-- Alert messages -->
+  <div id="alert" class="alert"></div>
+
+  <!-- New entry form -->
+  <div class="card mb-2">
+    <h2 style="margin-bottom: 1.25rem;">New Entry</h2>
+
+    <div class="form-group">
+      <label for="entryTitle">Title (optional)</label>
+      <input type="text" id="entryTitle" placeholder="Give this entry a title…" />
+    </div>
+
+    <div class="form-group">
+      <label for="entryContent">What's on your mind?</label>
+      <textarea id="entryContent" rows="6"
+        placeholder="Write your thoughts, feelings, or anything you'd like to remember…"></textarea>
+    </div>
+
+    <!-- Character count hint -->
+    <p id="charCount" style="font-size:0.8rem; color:var(--text-muted); margin-bottom:1rem;">0 characters</p>
+
+    <button class="btn btn-primary" onclick="saveJournal()">Save Entry 💾</button>
+  </div>
+
+  <!-- Past entries section -->
+  <div class="card">
+    <div class="flex-between" style="margin-bottom: 1rem;">
+      <h2>Past Entries</h2>
+      <span id="entryCount" style="font-size:0.85rem; color:var(--text-muted);"></span>
+    </div>
+    <div id="journalHistory">
+      <div class="empty-state">
+        <span class="empty-icon">📭</span>
+        <p>Loading your entries…</p>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script src="nav.js"></script>
+<script>
+  // Init page — check login, then load entries
+  initPage().then(user => {
+    if (!user) return;
+    loadJournals();
+  });
+
+  // Live character counter
+  document.getElementById('entryContent').addEventListener('input', function() {
+    document.getElementById('charCount').textContent = this.value.length + ' characters';
+  });
+
+  // Save a new journal entry
+  async function saveJournal() {
+    const title   = document.getElementById('entryTitle').value.trim();
+    const content = document.getElementById('entryContent').value.trim();
+
+    if (!content) {
+      showAlert('Please write something before saving.', 'error');
+      return;
+    }
+
+    try {
+      const res  = await fetch('/api/journal', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ title, content })
+      });
+      const data = await res.json();
+
+      if (res.ok) {
+        showAlert('✅ ' + data.message, 'success');
+        // Clear form
+        document.getElementById('entryTitle').value   = '';
+        document.getElementById('entryContent').value = '';
+        document.getElementById('charCount').textContent = '0 characters';
+        loadJournals(); // Refresh list
+      } else {
+        showAlert('❌ ' + data.message, 'error');
+      }
+    } catch (err) {
+      showAlert('Server error. Please try again.', 'error');
+    }
+  }
+
+  // Delete a journal entry
+  async function deleteJournal(id) {
+    if (!confirm('Delete this entry? This cannot be undone.')) return;
+
+    try {
+      const res = await fetch('/api/journal/' + id, {
+        method: 'DELETE',
+        credentials: 'include'
+      });
+      if (res.ok) {
+        loadJournals(); // Refresh list
+      }
+    } catch (err) {
+      alert('Could not delete entry.');
+    }
+  }
+
+  // Load and display all journal entries
+  async function loadJournals() {
+    try {
+      const res  = await fetch('/api/journal', { credentials: 'include' });
+      const data = await res.json();
+      const container = document.getElementById('journalHistory');
+
+      if (!data.journals || data.journals.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <span class="empty-icon">✏️</span>
+            <p>No entries yet. Write your first one above!</p>
+          </div>`;
+        document.getElementById('entryCount').textContent = '';
+        return;
+      }
+
+      document.getElementById('entryCount').textContent = data.journals.length + ' entries';
+
+      // Build entries HTML
+      let html = '';
+      data.journals.forEach(entry => {
+        const date = new Date(entry.date).toLocaleDateString('en-IN', {
+          weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+        });
+
+        // Truncate long entries for preview (show first 200 chars)
+        const preview = entry.content.length > 200
+          ? entry.content.substring(0, 200) + '…'
+          : entry.content;
+
+        html += `
+          <div class="journal-entry">
+            <div class="entry-header">
+              <span class="entry-title">${escapeHtml(entry.title)}</span>
+              <div style="display:flex; align-items:center; gap:0.75rem;">
+                <span class="entry-date">📅 ${date}</span>
+                <button class="btn btn-danger" onclick="deleteJournal(${entry.id})">🗑 Delete</button>
+              </div>
+            </div>
+            <p class="entry-content">${escapeHtml(preview)}</p>
+          </div>`;
+      });
+
+      container.innerHTML = html;
+    } catch (err) {
+      document.getElementById('journalHistory').innerHTML =
+        '<p style="color:var(--danger)">Could not load journal entries.</p>';
+    }
+  }
+
+  // Helper: show alert message
+  function showAlert(message, type) {
+    const el = document.getElementById('alert');
+    el.textContent = message;
+    el.className = `alert alert-${type} show`;
+    // Auto-hide after 4 seconds
+    setTimeout(() => { el.className = 'alert'; }, 4000);
+  }
+
+  // Helper: escape HTML to prevent XSS
+  function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.appendChild(document.createTextNode(text));
+    return div.innerHTML;
+  }
+</script>
+
+</body>
+</html>

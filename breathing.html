@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Breathing Exercise — MindEase</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    /* Extra styles specific to breathing page */
+    .technique-selector {
+      display: flex;
+      gap: 0.75rem;
+      justify-content: center;
+      margin-bottom: 2rem;
+      flex-wrap: wrap;
+    }
+    .technique-btn {
+      padding: 0.5rem 1.2rem;
+      border: 1.5px solid var(--border);
+      border-radius: 20px;
+      background: var(--bg);
+      cursor: pointer;
+      font-family: var(--font-body);
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      transition: all 0.2s;
+    }
+    .technique-btn.active {
+      border-color: var(--accent2);
+      background: #eaf3eb;
+      color: var(--text);
+      font-weight: 500;
+    }
+    .cycles-display {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-top: 0.5rem;
+    }
+    .progress-dots {
+      display: flex;
+      gap: 0.4rem;
+      justify-content: center;
+      margin-top: 1rem;
+    }
+    .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--border);
+      transition: background 0.3s;
+    }
+    .dot.active { background: var(--accent); }
+    .dot.done   { background: var(--accent2); }
+  </style>
+</head>
+<body>
+
+<div id="navbar-placeholder"></div>
+
+<div class="container">
+
+  <div class="page-header">
+    <span class="emoji">🌬️</span>
+    <h1>Breathing Exercise</h1>
+    <p>Slow your breath, calm your mind. Just follow the circle.</p>
+  </div>
+
+  <div class="card">
+
+    <!-- Technique selector -->
+    <div class="technique-selector">
+      <button class="technique-btn active" data-technique="box"     onclick="selectTechnique(this)">📦 Box Breathing</button>
+      <button class="technique-btn"        data-technique="478"     onclick="selectTechnique(this)">🌙 4-7-8 Method</button>
+      <button class="technique-btn"        data-technique="simple"  onclick="selectTechnique(this)">🌊 Simple Calm</button>
+    </div>
+
+    <!-- Technique description -->
+    <p id="techniqueDesc" class="text-center" style="margin-bottom: 1.5rem; font-size: 0.9rem;">
+      Inhale 4s → Hold 4s → Exhale 4s → Hold 4s
+    </p>
+
+    <!-- Main breathing animation -->
+    <div class="breathing-container">
+
+      <!-- Animated circle -->
+      <div class="breath-circle-wrap">
+        <div class="breath-ring"></div>
+        <div class="breath-circle" id="breathCircle"></div>
+      </div>
+
+      <!-- Phase label (Inhale / Hold / Exhale) -->
+      <div class="breath-phase" id="breathPhase">Ready</div>
+
+      <!-- Countdown timer -->
+      <div class="breath-timer" id="breathTimer">—</div>
+
+      <!-- Instruction text -->
+      <p class="breath-instruction" id="breathInstruction">
+        Press Start to begin. Find a comfortable position and breathe naturally.
+      </p>
+
+      <!-- Progress dots (shows current cycle out of total) -->
+      <div class="progress-dots" id="progressDots"></div>
+
+      <!-- Cycle counter -->
+      <p class="cycles-display" id="cyclesDisplay"></p>
+
+      <!-- Control buttons -->
+      <div class="breath-controls">
+        <button class="btn btn-green" id="startBtn" onclick="startBreathing()">▶ Start</button>
+        <button class="btn btn-secondary" id="stopBtn" onclick="stopBreathing()" style="display:none;">⏹ Stop</button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Tips section -->
+  <div class="card mt-3">
+    <h2 style="margin-bottom: 1rem;">💡 Tips for Best Results</h2>
+    <ul style="list-style: none; display: flex; flex-direction: column; gap: 0.6rem;">
+      <li style="font-size: 0.9rem; color: var(--text-muted);">🪑 Sit comfortably with your back straight</li>
+      <li style="font-size: 0.9rem; color: var(--text-muted);">👃 Breathe in through your nose, out through your mouth</li>
+      <li style="font-size: 0.9rem; color: var(--text-muted);">🔁 Do at least 4 cycles for best effect</li>
+      <li style="font-size: 0.9rem; color: var(--text-muted);">😌 Let your shoulders drop and relax your jaw</li>
+      <li style="font-size: 0.9rem; color: var(--text-muted);">📵 Minimise distractions — put your phone down</li>
+    </ul>
+  </div>
+
+</div>
+
+<script src="nav.js"></script>
+<script>
+  // ── BREATHING TECHNIQUES CONFIG ─────────────────────
+  // Each technique is an array of { phase, duration, instruction }
+  const techniques = {
+    box: {
+      name: 'Box Breathing',
+      desc: 'Inhale 4s → Hold 4s → Exhale 4s → Hold 4s',
+      totalCycles: 4,
+      steps: [
+        { phase: 'Inhale',  duration: 4, instruction: 'Breathe in slowly through your nose…',   anim: 'inhale' },
+        { phase: 'Hold',    duration: 4, instruction: 'Hold gently. Stay still.',                 anim: 'hold'   },
+        { phase: 'Exhale',  duration: 4, instruction: 'Breathe out slowly through your mouth…',  anim: 'exhale' },
+        { phase: 'Hold',    duration: 4, instruction: 'Rest before the next breath.',             anim: 'hold'   }
+      ]
+    },
+    '478': {
+      name: '4-7-8 Method',
+      desc: 'Inhale 4s → Hold 7s → Exhale 8s',
+      totalCycles: 4,
+      steps: [
+        { phase: 'Inhale',  duration: 4, instruction: 'Breathe in quietly through your nose…',   anim: 'inhale' },
+        { phase: 'Hold',    duration: 7, instruction: 'Hold your breath comfortably.',            anim: 'hold'   },
+        { phase: 'Exhale',  duration: 8, instruction: 'Exhale completely through your mouth…',   anim: 'exhale' }
+      ]
+    },
+    simple: {
+      name: 'Simple Calm',
+      desc: 'Inhale 4s → Exhale 6s',
+      totalCycles: 6,
+      steps: [
+        { phase: 'Inhale', duration: 4, instruction: 'Breathe in…', anim: 'inhale' },
+        { phase: 'Exhale', duration: 6, instruction: 'Breathe out…', anim: 'exhale' }
+      ]
+    }
+  };
+
+  // ── STATE ─────────────────────────────────────────────
+  let currentTechnique  = techniques.box;
+  let isRunning         = false;
+  let currentStepIndex  = 0;
+  let currentCycle      = 0;
+  let countdownInterval = null; // holds setInterval ID
+  let phaseTimeout      = null; // holds setTimeout ID
+
+  // ── UI ELEMENTS ───────────────────────────────────────
+  const circleEl      = document.getElementById('breathCircle');
+  const phaseEl       = document.getElementById('breathPhase');
+  const timerEl       = document.getElementById('breathTimer');
+  const instrEl       = document.getElementById('breathInstruction');
+  const dotsEl        = document.getElementById('progressDots');
+  const cyclesEl      = document.getElementById('cyclesDisplay');
+  const startBtn      = document.getElementById('startBtn');
+  const stopBtn       = document.getElementById('stopBtn');
+
+  // ── SELECT TECHNIQUE ──────────────────────────────────
+  function selectTechnique(btn) {
+    if (isRunning) return; // Can't switch while running
+    document.querySelectorAll('.technique-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentTechnique = techniques[btn.dataset.technique];
+    document.getElementById('techniqueDesc').textContent = currentTechnique.desc;
+    resetUI();
+  }
+
+  // ── START BREATHING ───────────────────────────────────
+  function startBreathing() {
+    isRunning        = true;
+    currentStepIndex = 0;
+    currentCycle     = 0;
+    startBtn.style.display = 'none';
+    stopBtn.style.display  = 'inline-block';
+    buildProgressDots();
+    runStep();
+  }
+
+  // ── STOP BREATHING ────────────────────────────────────
+  function stopBreathing() {
+    isRunning = false;
+    clearInterval(countdownInterval);
+    clearTimeout(phaseTimeout);
+    resetUI();
+  }
+
+  // ── RUN ONE STEP (phase) ──────────────────────────────
+  function runStep() {
+    if (!isRunning) return;
+
+    const step     = currentTechnique.steps[currentStepIndex];
+    let remaining  = step.duration;
+
+    // Update UI labels
+    phaseEl.textContent = step.phase;
+    instrEl.textContent = step.instruction;
+    timerEl.textContent = remaining;
+
+    // Apply circle animation
+    circleEl.className = 'breath-circle ' + step.anim;
+
+    // Count down every second
+    countdownInterval = setInterval(() => {
+      remaining--;
+      timerEl.textContent = remaining;
+      if (remaining <= 0) {
+        clearInterval(countdownInterval);
+      }
+    }, 1000);
+
+    // After the step duration, move to next step
+    phaseTimeout = setTimeout(() => {
+      clearInterval(countdownInterval);
+      advanceStep();
+    }, step.duration * 1000);
+  }
+
+  // ── ADVANCE TO NEXT STEP / CYCLE ──────────────────────
+  function advanceStep() {
+    if (!isRunning) return;
+
+    currentStepIndex++;
+
+    // If we've done all steps in this cycle, it's a new cycle
+    if (currentStepIndex >= currentTechnique.steps.length) {
+      currentStepIndex = 0;
+      currentCycle++;
+      updateProgressDots();
+      cyclesEl.textContent = `Cycle ${currentCycle} of ${currentTechnique.totalCycles} complete`;
+
+      // Check if all cycles are done
+      if (currentCycle >= currentTechnique.totalCycles) {
+        finishBreathing();
+        return;
+      }
+    }
+
+    runStep(); // Run next step
+  }
+
+  // ── FINISH ────────────────────────────────────────────
+  function finishBreathing() {
+    isRunning = false;
+    circleEl.className = 'breath-circle';
+    phaseEl.textContent = 'Complete ✅';
+    timerEl.textContent = '🌿';
+    instrEl.textContent = 'Well done! Take a moment to notice how you feel.';
+    cyclesEl.textContent = 'All cycles complete!';
+    startBtn.style.display  = 'inline-block';
+    startBtn.textContent    = '▶ Start Again';
+    stopBtn.style.display   = 'none';
+    // Mark all dots as done
+    document.querySelectorAll('.dot').forEach(d => d.classList.add('done'));
+  }
+
+  // ── RESET UI ──────────────────────────────────────────
+  function resetUI() {
+    circleEl.className  = 'breath-circle';
+    phaseEl.textContent = 'Ready';
+    timerEl.textContent = '—';
+    instrEl.textContent = 'Press Start to begin. Find a comfortable position and breathe naturally.';
+    cyclesEl.textContent = '';
+    dotsEl.innerHTML    = '';
+    startBtn.style.display  = 'inline-block';
+    startBtn.textContent    = '▶ Start';
+    stopBtn.style.display   = 'none';
+  }
+
+  // ── BUILD PROGRESS DOTS ───────────────────────────────
+  function buildProgressDots() {
+    dotsEl.innerHTML = '';
+    for (let i = 0; i < currentTechnique.totalCycles; i++) {
+      const dot = document.createElement('div');
+      dot.className = 'dot';
+      dot.id = 'dot-' + i;
+      dotsEl.appendChild(dot);
+    }
+  }
+
+  function updateProgressDots() {
+    // Mark completed cycles
+    for (let i = 0; i < currentCycle; i++) {
+      const dot = document.getElementById('dot-' + i);
+      if (dot) dot.classList.add('done');
+    }
+    // Mark current cycle as active
+    const activeDot = document.getElementById('dot-' + currentCycle);
+    if (activeDot) activeDot.classList.add('active');
+  }
+
+  // Init page
+  initPage();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mood Tracker — MindEase</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<div id="navbar-placeholder"></div>
+
+<div class="container">
+
+  <div class="page-header">
+    <span class="emoji">😊</span>
+    <h1>Mood Tracker</h1>
+    <p>How are you feeling right now? Select your current mood.</p>
+  </div>
+
+  <!-- Alert messages -->
+  <div id="alert" class="alert"></div>
+
+  <!-- Mood selection card -->
+  <div class="card mb-2">
+    <h2 style="margin-bottom: 1.25rem;">Select your mood</h2>
+
+    <!-- Mood buttons — each has an emoji, label, and value -->
+    <div class="mood-grid">
+      <button class="mood-btn" data-mood="Happy">
+        <span class="mood-icon">😄</span>
+        <span class="mood-label">Happy</span>
+      </button>
+      <button class="mood-btn" data-mood="Calm">
+        <span class="mood-icon">😌</span>
+        <span class="mood-label">Calm</span>
+      </button>
+      <button class="mood-btn" data-mood="Neutral">
+        <span class="mood-icon">😐</span>
+        <span class="mood-label">Neutral</span>
+      </button>
+      <button class="mood-btn" data-mood="Anxious">
+        <span class="mood-icon">😰</span>
+        <span class="mood-label">Anxious</span>
+      </button>
+      <button class="mood-btn" data-mood="Sad">
+        <span class="mood-icon">😢</span>
+        <span class="mood-label">Sad</span>
+      </button>
+      <button class="mood-btn" data-mood="Angry">
+        <span class="mood-icon">😠</span>
+        <span class="mood-label">Angry</span>
+      </button>
+    </div>
+
+    <!-- Submit button — disabled until a mood is selected -->
+    <button id="saveMoodBtn" class="btn btn-primary" disabled onclick="saveMood()">
+      Save Mood for Today
+    </button>
+  </div>
+
+  <!-- Mood history section -->
+  <div class="history-list card">
+    <div class="flex-between" style="margin-bottom: 1rem;">
+      <h2>Your Mood History</h2>
+      <span id="moodCount" style="font-size: 0.85rem; color: var(--text-muted);"></span>
+    </div>
+
+    <div id="moodHistory">
+      <div class="empty-state">
+        <span class="empty-icon">📭</span>
+        <p>Loading your mood history…</p>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script src="nav.js"></script>
+<script>
+  // Currently selected mood
+  let selectedMood = null;
+
+  // Emoji map for display
+  const moodEmoji = {
+    Happy: '😄', Calm: '😌', Neutral: '😐',
+    Anxious: '😰', Sad: '😢', Angry: '😠'
+  };
+
+  // Initialize page
+  initPage().then(user => {
+    if (!user) return;
+    loadMoodHistory(); // Load past moods
+  });
+
+  // When user clicks a mood button
+  document.querySelectorAll('.mood-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+      // Remove 'selected' from all buttons
+      document.querySelectorAll('.mood-btn').forEach(b => b.classList.remove('selected'));
+      // Add 'selected' to clicked button
+      this.classList.add('selected');
+      selectedMood = this.dataset.mood;
+      // Enable the save button
+      document.getElementById('saveMoodBtn').disabled = false;
+    });
+  });
+
+  // Save mood to backend
+  async function saveMood() {
+    if (!selectedMood) return;
+
+    try {
+      const res = await fetch('/api/mood', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ mood: selectedMood })
+      });
+      const data = await res.json();
+
+      const alertEl = document.getElementById('alert');
+      if (res.ok) {
+        alertEl.textContent = '✅ ' + data.message;
+        alertEl.className = 'alert alert-success show';
+        // Reset selection
+        document.querySelectorAll('.mood-btn').forEach(b => b.classList.remove('selected'));
+        selectedMood = null;
+        document.getElementById('saveMoodBtn').disabled = true;
+        loadMoodHistory(); // Refresh history
+      } else {
+        alertEl.textContent = '❌ ' + data.message;
+        alertEl.className = 'alert alert-error show';
+      }
+    } catch (err) {
+      alert('Server error. Please try again.');
+    }
+  }
+
+  // Load and display mood history
+  async function loadMoodHistory() {
+    try {
+      const res  = await fetch('/api/mood', { credentials: 'include' });
+      const data = await res.json();
+      const container = document.getElementById('moodHistory');
+
+      if (!data.moods || data.moods.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <span class="empty-icon">😶</span>
+            <p>No mood entries yet. Log your first mood above!</p>
+          </div>`;
+        document.getElementById('moodCount').textContent = '';
+        return;
+      }
+
+      document.getElementById('moodCount').textContent = data.moods.length + ' entries';
+
+      // Build HTML table
+      let tableHTML = `
+        <table class="history-table">
+          <thead>
+            <tr>
+              <th>Mood</th>
+              <th>Date</th>
+            </tr>
+          </thead>
+          <tbody>`;
+
+      data.moods.forEach(entry => {
+        const emoji = moodEmoji[entry.mood] || '❓';
+        const date  = new Date(entry.date).toLocaleDateString('en-IN', {
+          weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'
+        });
+        tableHTML += `
+          <tr>
+            <td>${emoji} ${entry.mood}</td>
+            <td>${date}</td>
+          </tr>`;
+      });
+
+      tableHTML += '</tbody></table>';
+      container.innerHTML = tableHTML;
+
+    } catch (err) {
+      document.getElementById('moodHistory').innerHTML =
+        '<p style="color:var(--danger)">Could not load mood history.</p>';
+    }
+  }
+</script>
+
+</body>
+</html>

@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Affirmations — MindEase</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    /* Stars particle animation */
+    .stars-bg {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+    }
+    .star {
+      position: absolute;
+      width: 3px; height: 3px;
+      background: var(--accent);
+      border-radius: 50%;
+      opacity: 0;
+      animation: twinkle var(--dur, 3s) ease-in-out infinite var(--delay, 0s);
+    }
+    @keyframes twinkle {
+      0%, 100% { opacity: 0; transform: scale(0.5); }
+      50%       { opacity: 0.4; transform: scale(1.2); }
+    }
+    .container { position: relative; z-index: 1; }
+
+    /* Favourite list */
+    .fav-list { margin-top: 0.75rem; }
+    .fav-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      padding: 0.75rem 0;
+      border-bottom: 1px solid var(--border);
+      gap: 1rem;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      font-style: italic;
+    }
+    .fav-item:last-child { border-bottom: none; }
+    .fav-item .remove-fav {
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 1rem;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+    .fav-item .remove-fav:hover { color: var(--danger); }
+  </style>
+</head>
+<body>
+
+<!-- Decorative star particles -->
+<div class="stars-bg" id="starsContainer"></div>
+
+<div id="navbar-placeholder"></div>
+
+<div class="container">
+
+  <div class="page-header">
+    <span class="emoji">✨</span>
+    <h1>Daily Affirmations</h1>
+    <p>A gentle reminder of your worth and strength.</p>
+  </div>
+
+  <!-- Main affirmation card -->
+  <div class="card affirmation-card">
+    <span class="quote-mark">"</span>
+    <div class="affirmation-text" id="affirmationText">Loading…</div>
+
+    <div style="display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;">
+      <button class="btn btn-primary" onclick="newAffirmation()">✨ New Affirmation</button>
+      <button class="btn btn-secondary" id="favBtn" onclick="saveFavourite()">🤍 Save to Favourites</button>
+    </div>
+  </div>
+
+  <!-- Favourites section (stored in localStorage) -->
+  <div class="card mt-3" id="favsCard" style="display:none;">
+    <div class="flex-between" style="margin-bottom: 0.5rem;">
+      <h2>💛 My Favourites</h2>
+      <span id="favCount" style="font-size:0.85rem; color:var(--text-muted);"></span>
+    </div>
+    <div class="fav-list" id="favList"></div>
+  </div>
+
+</div>
+
+<script src="nav.js"></script>
+<script>
+  // Currently displayed affirmation
+  let currentAffirmation = '';
+
+  // ── INIT ───────────────────────────────────────────────
+  initPage().then(user => {
+    if (!user) return;
+    createStars();
+    loadFavourites();
+    newAffirmation(); // Load first affirmation on page load
+  });
+
+  // ── FETCH NEW AFFIRMATION ─────────────────────────────
+  async function newAffirmation() {
+    const textEl = document.getElementById('affirmationText');
+    const favBtn = document.getElementById('favBtn');
+
+    // Fade out
+    textEl.classList.add('fade');
+    favBtn.textContent = '🤍 Save to Favourites';
+
+    try {
+      const res  = await fetch('/api/affirmation', { credentials: 'include' });
+      const data = await res.json();
+
+      // Short delay to let fade-out complete
+      setTimeout(() => {
+        currentAffirmation = data.affirmation;
+        textEl.textContent = data.affirmation;
+        textEl.classList.remove('fade'); // Fade back in
+      }, 350);
+    } catch (err) {
+      setTimeout(() => {
+        textEl.textContent = 'You are doing better than you think.';
+        textEl.classList.remove('fade');
+        currentAffirmation = textEl.textContent;
+      }, 350);
+    }
+  }
+
+  // ── SAVE TO FAVOURITES (localStorage) ────────────────
+  function saveFavourite() {
+    if (!currentAffirmation) return;
+
+    // Load existing favourites from localStorage
+    const favs = JSON.parse(localStorage.getItem('mindease_favs') || '[]');
+
+    // Don't add duplicates
+    if (favs.includes(currentAffirmation)) {
+      document.getElementById('favBtn').textContent = '✅ Already Saved!';
+      return;
+    }
+
+    favs.push(currentAffirmation);
+    localStorage.setItem('mindease_favs', JSON.stringify(favs));
+    document.getElementById('favBtn').textContent = '💛 Saved!';
+    loadFavourites(); // Refresh favourites list
+  }
+
+  // ── REMOVE FROM FAVOURITES ────────────────────────────
+  function removeFavourite(index) {
+    const favs = JSON.parse(localStorage.getItem('mindease_favs') || '[]');
+    favs.splice(index, 1); // Remove item at index
+    localStorage.setItem('mindease_favs', JSON.stringify(favs));
+    loadFavourites();
+  }
+
+  // ── DISPLAY FAVOURITES ────────────────────────────────
+  function loadFavourites() {
+    const favs    = JSON.parse(localStorage.getItem('mindease_favs') || '[]');
+    const card    = document.getElementById('favsCard');
+    const listEl  = document.getElementById('favList');
+    const countEl = document.getElementById('favCount');
+
+    if (favs.length === 0) {
+      card.style.display = 'none';
+      return;
+    }
+
+    card.style.display = 'block';
+    countEl.textContent = favs.length + ' saved';
+
+    let html = '';
+    favs.forEach((fav, i) => {
+      html += `
+        <div class="fav-item">
+          <span>"${escapeHtml(fav)}"</span>
+          <button class="remove-fav" onclick="removeFavourite(${i})" title="Remove">✕</button>
+        </div>`;
+    });
+    listEl.innerHTML = html;
+  }
+
+  // ── STAR PARTICLES ────────────────────────────────────
+  function createStars() {
+    const container = document.getElementById('starsContainer');
+    for (let i = 0; i < 30; i++) {
+      const star = document.createElement('div');
+      star.className = 'star';
+      star.style.cssText = `
+        left: ${Math.random() * 100}%;
+        top: ${Math.random() * 100}%;
+        --dur: ${2 + Math.random() * 4}s;
+        --delay: ${Math.random() * 4}s;
+      `;
+      container.appendChild(star);
+    }
+  }
+
+  // Helper: escape HTML
+  function escapeHtml(text) {
+    const d = document.createElement('div');
+    d.appendChild(document.createTextNode(text));
+    return d.innerHTML;
+  }
+</script>
+
+</body>
+</html>

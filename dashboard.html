@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard — MindEase</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<!-- Navbar is injected here by nav.js -->
+<div id="navbar-placeholder"></div>
+
+<div class="container">
+
+  <!-- Welcome section -->
+  <div style="margin: 2rem 0 1rem;">
+    <p style="font-size: 0.85rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em;">Welcome back,</p>
+    <h1 id="welcomeName" style="font-size: 2.2rem;">Loading…</h1>
+    <p id="todayDate" style="color: var(--text-muted);"></p>
+  </div>
+
+  <!-- Daily affirmation banner -->
+  <div class="card" style="background: linear-gradient(135deg, #fdecd8, #f5ebe0); border-color: var(--accent); margin-bottom: 2rem;">
+    <p style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); margin-bottom: 0.5rem;">✨ Today's Affirmation</p>
+    <p id="dashAffirmation" style="font-family: var(--font-head); font-style: italic; font-size: 1.1rem; color: var(--text);">Loading…</p>
+  </div>
+
+  <!-- Features grid -->
+  <h2 style="margin-bottom: 0.25rem;">What would you like to do?</h2>
+  <p>Choose a feature below to get started.</p>
+
+  <div class="feature-grid">
+    <a href="mood.html" class="feature-card">
+      <span class="fc-icon">😊</span>
+      <h3>Mood Tracker</h3>
+      <p>Log how you feel today</p>
+    </a>
+    <a href="journal.html" class="feature-card">
+      <span class="fc-icon">📔</span>
+      <h3>Journal</h3>
+      <p>Write your thoughts</p>
+    </a>
+    <a href="breathing.html" class="feature-card">
+      <span class="fc-icon">🌬️</span>
+      <h3>Breathe</h3>
+      <p>Calming breathing exercise</p>
+    </a>
+    <a href="affirmation.html" class="feature-card">
+      <span class="fc-icon">✨</span>
+      <h3>Affirmations</h3>
+      <p>Positive daily reminders</p>
+    </a>
+    <a href="help.html" class="feature-card">
+      <span class="fc-icon">📞</span>
+      <h3>Helplines</h3>
+      <p>India mental health contacts</p>
+    </a>
+  </div>
+
+  <!-- Footer note -->
+  <p class="text-center mt-3" style="font-size: 0.82rem; color: var(--text-muted); padding-bottom: 2rem;">
+    Remember: reaching out for help is a sign of strength 💙
+  </p>
+
+</div>
+
+<script src="nav.js"></script>
+<script>
+  // Initialize navbar and get user info
+  initPage().then(user => {
+    if (!user) return;
+
+    // Show the user's name
+    document.getElementById('welcomeName').textContent = user.name + ' 👋';
+
+    // Show today's date nicely
+    const today = new Date();
+    const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+    document.getElementById('todayDate').textContent = today.toLocaleDateString('en-IN', options);
+
+    // Fetch a random affirmation for the banner
+    fetch('/api/affirmation', { credentials: 'include' })
+      .then(r => r.json())
+      .then(data => {
+        document.getElementById('dashAffirmation').textContent = '"' + data.affirmation + '"';
+      })
+      .catch(() => {
+        document.getElementById('dashAffirmation').textContent = '"You are doing better than you think."';
+      });
+  });
+</script>
+
+</body>
+</html>
